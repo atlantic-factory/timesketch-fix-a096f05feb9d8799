@@ -845,6 +845,48 @@ class ExploreResourceTest(BaseTest):
         self.assert200(response)
 
     @mock.patch("timesketch.api.v1.resources.OpenSearchDataStore", MockDataStore)
+    @mock.patch("timesketch.lib.testlib.MockDataStore.search")
+    def test_search_histogram_bucket_at_epoch(self, mock_search):
+        """Histogram buckets starting at Unix time zero are kept."""
+        self.login()
+        mock_search.return_value = {
+            "hits": {
+                "hits": [
+                    {
+                        "_id": "epoch_event",
+                        "_index": "test",
+                        "_source": {
+                            "message": "Epoch event",
+                            "datetime": "1970-01-01T00:00:00.250+00:00",
+                        },
+                    }
+                ],
+                "total": 3,
+            },
+            "aggregations": {
+                "count_over_time": {
+                    "interval": "1s",
+                    "buckets": [
+                        {"key": 0, "doc_count": 1},
+                        {"key": 1000, "doc_count": 2},
+                    ],
+                }
+            },
+            "took": 5,
+        }
+        data = {"query": "test", "filter": {}}
+        response = self.client.post(
+            self.resource_url,
+            data=json.dumps(data, ensure_ascii=False),
+            content_type="application/json",
+        )
+        self.assert200(response)
+        self.assertEqual(
+            response.json["meta"]["count_over_time"],
+            {"data": {"0": 1, "1000": 2}, "interval": "1s"},
+        )
+
+    @mock.patch("timesketch.api.v1.resources.OpenSearchDataStore", MockDataStore)
     def test_search_timeout(self):
         """Test search timeout handling."""
         self.login()
