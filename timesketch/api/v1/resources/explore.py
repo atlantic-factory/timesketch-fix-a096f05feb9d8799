@@ -318,7 +318,7 @@ class ExploreResource(resources.ResourceMixin, Resource):
         try:
             for bucket in result["aggregations"]["count_over_time"]["buckets"]:
                 key = bucket.get("key")
-                if key:
+                if key is not None:
                     count_over_time["data"][key] = bucket.get("doc_count")
         except KeyError:
             pass
